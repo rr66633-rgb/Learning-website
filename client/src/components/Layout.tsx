@@ -14,6 +14,7 @@ const navLinks = [
   { href: "/parent-experience", label: "أولياء الأمور" },
   { href: "/safety", label: "الأمان" },
   { href: "/subscriptions", label: "الرسوم" },
+  { href: "/birthday-club", label: "الحفلات" },
   { href: "/contact", label: "تواصل معنا" },
 ];
 
