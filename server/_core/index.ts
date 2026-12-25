@@ -1,3 +1,4 @@
+import { submitPreviewBooking } from "../birthdayPreview";
 import "dotenv/config";
 import express from "express";
 import cookieParser from "cookie-parser";
@@ -38,8 +39,15 @@ async function startServer() {
     app.use((_req, res, next) => { res.setHeader("X-Robots-Tag", "noindex, nofollow"); next(); });
     app.get("/health", (_req, res) => res.status(200).send("ok"));
     app.get("/", (_req, res) => res.redirect("/birthday-club"));
-    app.use("/api", (_req, res) => res.status(404).json({ error: "Preview only" }));
     registerSecurityMiddleware(app);
+    app.post("/api/birthday-preview", express.json({ limit: "8kb" }), (req, res) => {
+      try {
+        res.json(submitPreviewBooking(req.body));
+      } catch {
+        res.status(400).json({ error: "Invalid party selection" });
+      }
+    });
+    app.use("/api", (_req, res) => res.status(404).json({ error: "Preview only" }));
     serveStatic(app);
     server.listen(Number(process.env.PORT || 3000), "0.0.0.0");
     return;
