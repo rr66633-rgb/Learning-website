@@ -1,3 +1,4 @@
+import { getBirthdayQuote } from "../birthdayQuote";
 import "dotenv/config";
 import express from "express";
 import cookieParser from "cookie-parser";
@@ -33,12 +34,29 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  registerSecurityMiddleware(app);
+  const preview = process.env.BIRTHDAY_PREVIEW === "1";
+  app.post("/api/birthday-quote", express.json({ limit: "8kb" }), (req, res) => {
+    try {
+      res.json({ ...getBirthdayQuote(req.body), preview });
+    } catch {
+      res.status(400).json({ error: "Invalid party selection" });
+    }
+  });
+  // Isolated public preview: no database, authentication, or production API.
+  if (preview) {
+    app.use((_req, res, next) => { res.setHeader("X-Robots-Tag", "noindex, nofollow"); next(); });
+    app.get("/health", (_req, res) => res.status(200).send("ok"));
+    app.get("/", (_req, res) => res.redirect("/birthday-club"));
+    app.use("/api", (_req, res) => res.status(404).json({ error: "Preview only" }));
+    serveStatic(app);
+    server.listen(Number(process.env.PORT || 3000), "0.0.0.0");
+    return;
+  }
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   app.use(cookieParser());
-  // Security middleware (rate limiting + headers + CSP)
-  registerSecurityMiddleware(app);
   registerStorageProxy(app);
 
   // Only register OAuth if configured

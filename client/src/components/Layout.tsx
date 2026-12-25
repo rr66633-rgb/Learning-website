@@ -14,6 +14,7 @@ const navLinks = [
   { href: "/parent-experience", label: "أولياء الأمور" },
   { href: "/safety", label: "الأمان" },
   { href: "/subscriptions", label: "الرسوم" },
+  { href: "/birthday-club", label: "الحفلات" },
   { href: "/contact", label: "تواصل معنا" },
 ];
 
@@ -53,7 +54,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </Link>
 
           {/* Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-1">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
@@ -80,7 +81,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             </Link>
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="lg:hidden p-2 rounded-lg hover:bg-[var(--sand)] transition-colors"
+              className="xl:hidden p-2 rounded-lg hover:bg-[var(--sand)] transition-colors"
               aria-label="القائمة"
             >
               {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -90,7 +91,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
         {/* Mobile Nav */}
         {mobileOpen && (
-          <div className="lg:hidden bg-white border-t border-[var(--border)] shadow-lg">
+          <div className="xl:hidden max-h-[calc(100dvh-5rem)] overflow-y-auto bg-white border-t border-[var(--border)] shadow-lg">
             <nav className="container py-4 flex flex-col gap-1">
               {navLinks.map((link) => (
                 <Link

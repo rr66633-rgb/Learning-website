@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Layout from "./components/Layout";
@@ -17,7 +17,10 @@ import AdminDashboard from "./pages/AdminDashboard";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import Subscriptions from "./pages/Subscriptions";
+import BirthdayClub from "./pages/BirthdayClub";
 function Router() {
+  const [location] = useLocation();
+  if (location === "/birthday-club" || location === "/birthday-club/") return <BirthdayClub />;
   // make sure to consider if you need authentication for certain routes
   return (
     <Layout>
