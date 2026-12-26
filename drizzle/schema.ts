@@ -1,4 +1,11 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import {
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  varchar,
+} from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -33,7 +40,9 @@ export const inquiries = mysqlTable("inquiries", {
   phone: varchar("phone", { length: 20 }),
   childAge: varchar("childAge", { length: 50 }),
   message: text("message"),
-  status: mysqlEnum("status", ["new", "contacted", "enrolled", "archived"]).default("new").notNull(),
+  status: mysqlEnum("status", ["new", "contacted", "enrolled", "archived"])
+    .default("new")
+    .notNull(),
   notes: text("notes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -41,3 +50,19 @@ export const inquiries = mysqlTable("inquiries", {
 
 export type Inquiry = typeof inquiries.$inferSelect;
 export type InsertInquiry = typeof inquiries.$inferInsert;
+// Cancelled requests keep their history, but release the nullable unique slot key.
+export const partyBookings = mysqlTable("partyBookings", {
+  id: int("id").autoincrement().primaryKey(),
+  partyDate: varchar("partyDate", { length: 10 }).notNull(),
+  slot: varchar("slot", { length: 20 }).notNull(),
+  activeSlot: varchar("activeSlot", { length: 40 }).unique(),
+  name: varchar("name", { length: 100 }).notNull(),
+  phone: varchar("phone", { length: 20 }).notNull(),
+  details: text("details").notNull(),
+  total: int("total").notNull(),
+  deposit: int("deposit").notNull(),
+  status: mysqlEnum("status", ["pending", "confirmed", "cancelled"])
+    .notNull()
+    .default("pending"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});

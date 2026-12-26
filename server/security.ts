@@ -104,4 +104,6 @@ export function registerSecurityMiddleware(app: Express) {
   // Apply rate limiting specifically to inquiry.submit tRPC endpoint
   // tRPC batches requests under /api/trpc, so we target the specific mutation
   app.use("/api/trpc/inquiry.submit", inquiryRateLimiter);
+  app.use("/api/trpc/party.reserve", inquiryRateLimiter);
+  app.use("/api/trpc/auth.login", inquiryRateLimiter);
 }

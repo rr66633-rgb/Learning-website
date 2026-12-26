@@ -20,6 +20,8 @@ import {
   type ExtraId,
 } from "@shared/birthdayCatalog";
 import "./birthdayClub.css";
+import { PartyCalendar } from "./PartyCalendar";
+import { trpc } from "@/lib/trpc";
 const decorText = {
   petit: "خلفية واحدة وطاولة كيك ولوحة اسم",
   signature: "خلفيتان وطاولات عرض ومجسمات الثيم",
@@ -40,13 +42,21 @@ export default function BirthdayClub() {
     [slot, setSlot] = useState(""),
     [flavor, setFlavor] = useState<keyof typeof flavors>("vanilla"),
     [copied, setCopied] = useState(false);
-  const [status, setStatus] = useState<
-    "idle" | "pending" | "ok" | "preview" | "error"
-  >("idle");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const booking = trpc.party.reserve.useMutation();
+  const utils = trpc.useUtils();
+  const availability = trpc.party.availability.useQuery(s.date.slice(0, 7), {
+    enabled: !!s.date,
+  });
+  const unavailable =
+    availability.isError ||
+    !availability.data ||
+    availability.data.some(x => x.date === s.date && x.slot === slot);
   const lang = en ? "en" : "ar";
   const reset = () => {
     setCopied(false);
-    setStatus("idle");
+    booking.reset();
   };
   const tr = (ar: string, english: string) => (en ? english : ar);
   const theme = birthdayThemes.find(t => t.id === s.theme)!;
@@ -69,35 +79,48 @@ export default function BirthdayClub() {
     reset();
     setS(old => ({ ...old, quantities: { ...old.quantities, [id]: n } }));
   };
-  const submit = async () => {
-    setStatus("pending");
-    try {
-      const response = await fetch("/api/birthday-quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...s, slot, flavor }),
-      });
-      if (!response.ok) throw new Error();
-      const result = await response.json();
-      setStatus(
-        result.quote.total === quote.total &&
-          result.quote.deposit === quote.deposit
-          ? result.preview
-            ? "preview"
-            : "ok"
-          : "error"
-      );
-    } catch {
-      setStatus("error");
-    }
+  const whatsapp = (id: number) =>
+    "https://wa.me/966546653383?text=" +
+    encodeURIComponent(
+      tr("طلب الحجز رقم ", "Booking request #") +
+        id +
+        "\n" +
+        name.trim() +
+        " · " +
+        phone +
+        "\n" +
+        summary()
+    );
+  const submit = () => {
+    const chosen = partySlots.find(t => t === slot);
+    if (!chosen || booking.isPending || booking.isSuccess || unavailable)
+      return;
+    booking.mutate(
+      {
+        name,
+        phone,
+        party: {
+          ...s,
+          slot: chosen,
+          flavor,
+        },
+        total: quote.total,
+      },
+      {
+        onSuccess: ({ id }) => {
+          utils.party.availability.invalidate();
+          window.location.assign(whatsapp(id));
+        },
+        onError: () => {
+          utils.party.availability.invalidate();
+        },
+      }
+    );
   };
   const summary = () =>
     [
       "The Birthday Club by Learning Tree — " +
-        tr(
-          "أرغب في الاستفسار عن توفر موعد للحفلة",
-          "Please check availability for my party"
-        ),
+        tr("أرغب في تأكيد طلب الحفلة", "Please confirm my party request"),
       theme[lang],
       tr("عدد الأطفال", "Children") + ": " + s.kids,
       tr("التاريخ المطلوب", "Requested date") + ": " + (s.date || "—"),
@@ -194,7 +217,10 @@ export default function BirthdayClub() {
         )}
       </div>
       <div id="bc-builder" className="bc-builder">
-        <fieldset disabled={status === "pending"} className="bc-steps">
+        <fieldset
+          disabled={booking.isPending || booking.isSuccess}
+          className="bc-steps"
+        >
           <section>
             <header>
               <small>{tr("01 / الضيوف", "01 / THE GUESTS")}</small>
@@ -233,37 +259,16 @@ export default function BirthdayClub() {
                   ))}
                 </select>
               </label>
-              <label>
-                {tr("التاريخ المفضل", "Preferred date")}
-                <input
-                  type="date"
-                  min={todayInSaudi()}
-                  value={s.date}
-                  onChange={e =>
-                    set(
-                      "date",
-                      e.target.value.length <= 10 ? e.target.value : ""
-                    )
-                  }
-                />
-              </label>
-              <label>
-                {tr("الوقت المفضل", "Preferred time")}
-                <select
-                  dir="ltr"
-                  value={slot}
-                  onChange={e => {
-                    reset();
-                    setSlot(e.target.value);
-                  }}
-                >
-                  <option value="">—</option>
-                  {partySlots.map(t => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
             </div>
+            <PartyCalendar
+              en={en}
+              date={s.date}
+              slot={slot}
+              choose={(day, time) => {
+                set("date", day);
+                setSlot(time);
+              }}
+            />
             <p>
               {tr(
                 "ساعتان من الألعاب والأنشطة مع منظّمة · 15 إلى 40 طفلًا",
@@ -530,8 +535,9 @@ export default function BirthdayClub() {
           />
           <strong>{theme[lang]}</strong>
           <p className="bc-muted">
-            {s.date || tr("تقدير لأيام الأسبوع", "Weekday estimate")} · {s.kids}{" "}
-            × {money(quote.rate)}
+            <bdi>{s.date || tr("تقدير لأيام الأسبوع", "Weekday estimate")}</bdi>{" "}
+            {slot && <bdi dir="ltr"> · {slot}</bdi>} · {s.kids} ×{" "}
+            {money(quote.rate)}
           </p>
           {[
             [tr("الاحتفال الأساسي", "Base experience"), quote.base],
@@ -565,53 +571,110 @@ export default function BirthdayClub() {
             <span>{tr("المتبقي", "Balance")}</span>
             <b>{money(quote.balance)}</b>
           </div>
-          <p className="bc-muted">
-            {tr(
-              "اختاري التاريخ والوقت وتحققي من السعر، ثم أرسلي الطلب عبر واتساب. لا يتم تحصيل العربون هنا.",
-              "Select a date and time, verify the price, then send your request via WhatsApp. No deposit is collected here."
-            )}
-          </p>
-          {status === "ok" ? (
-            <a
-              className="bc-cta text-center"
-              href={
-                "https://wa.me/966546653383?text=" +
-                encodeURIComponent(summary())
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {tr("طلب الحجز عبر واتساب", "Request booking via WhatsApp")}
-            </a>
+          {booking.data ? (
+            <div role="status">
+              <strong>
+                {tr("تم حفظ طلبك رقم ", "Request saved #")}
+                {booking.data.id}
+              </strong>
+              <p>
+                {tr(
+                  "بانتظار تأكيد المركز. اضغطي إرسال في واتساب لإكمال التواصل.",
+                  "Awaiting confirmation. Tap Send in WhatsApp to reach the center."
+                )}
+              </p>
+              <a
+                className="bc-cta text-center"
+                href={whatsapp(booking.data.id)}
+              >
+                {tr("فتح واتساب", "Open WhatsApp")}
+              </a>
+            </div>
           ) : (
-            <button
-              className="bc-cta"
-              disabled={
-                !slot ||
-                !s.date ||
-                s.date < todayInSaudi() ||
-                status === "pending"
-              }
-              onClick={submit}
+            <form
+              className="bc-contact"
+              onSubmit={e => {
+                e.preventDefault();
+                submit();
+              }}
             >
-              {status === "pending"
-                ? tr("جارٍ التحقق…", "Checking…")
-                : tr("التحقق من السعر", "Verify price")}
-            </button>
+              <p className="bc-muted">
+                {tr(
+                  "اختاري يومًا وفترة، ثم احفظي طلبك. يفتح واتساب بعدها لإرسال التفاصيل. يؤكّد المركز الحجز ولا يتم الدفع هنا.",
+                  "Pick a date and time. Saving holds your slot and opens WhatsApp. The center confirms your booking. No payment here."
+                )}
+              </p>
+              <label>
+                {tr("اسم ولي الأمر", "Parent’s name")}
+                <input
+                  required
+                  autoComplete="name"
+                  minLength={2}
+                  maxLength={100}
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                />
+              </label>
+              <label>
+                {tr("رقم الجوال", "Mobile number")}
+                <input
+                  required
+                  dir="ltr"
+                  autoComplete="tel"
+                  type="tel"
+                  placeholder="05XXXXXXXX"
+                  pattern="(05|[+]?9665)[0-9]{8}"
+                  maxLength={13}
+                  value={phone}
+                  onChange={e =>
+                    setPhone(
+                      e.target.value
+                        .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+                        .replace(/[\s-]/g, "")
+                    )
+                  }
+                />
+              </label>
+              {s.date && slot && unavailable && (
+                <p role="alert">
+                  {tr(
+                    "الفترة غير متاحة، اختاري فترة أخرى.",
+                    "Please choose another available slot."
+                  )}
+                </p>
+              )}
+              <button
+                className="bc-cta"
+                type="submit"
+                disabled={
+                  booking.isPending ||
+                  !slot ||
+                  !s.date ||
+                  unavailable ||
+                  s.date < todayInSaudi() ||
+                  name.trim().length < 2 ||
+                  !/^(?:05|\+?9665)\d{8}$/.test(phone)
+                }
+              >
+                {booking.isPending
+                  ? tr("جارٍ الحفظ…", "Saving…")
+                  : tr("حفظ الطلب وفتح واتساب", "Save & open WhatsApp")}
+              </button>
+              {booking.isError && (
+                <p role="alert">
+                  {booking.error.data?.code === "CONFLICT"
+                    ? tr(
+                        "حُجزت الفترة أو انتهت، اختاري موعدًا آخر.",
+                        "This slot is taken or has passed. Choose another."
+                      )
+                    : tr(
+                        "تعذّر التحقق من حفظ الطلب. راجعي البيانات أو تواصلي مع المركز.",
+                        "Could not verify your request. Check your details or contact the center."
+                      )}
+                </p>
+              )}
+            </form>
           )}
-          <p role="status">
-            {status === "ok" || status === "preview"
-              ? tr(
-                  "تم التحقق من السعر دون حجز الموعد.",
-                  "Price verified. No slot reserved."
-                )
-              : status === "error"
-                ? tr(
-                    "تعذّر التحقق، راجعي التفاصيل وحاولي مجددًا.",
-                    "Could not verify. Check details and retry."
-                  )
-                : null}
-          </p>
           <button type="button" className="bc-copy" onClick={copy}>
             {copied
               ? tr("تم النسخ", "Copied")

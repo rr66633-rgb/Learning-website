@@ -101,6 +101,19 @@ async function startServer() {
           updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         )
       `);
+      await connection.execute(`
+        CREATE TABLE IF NOT EXISTS partyBookings (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          partyDate VARCHAR(10) NOT NULL,
+          slot VARCHAR(20) NOT NULL,
+          activeSlot VARCHAR(40) UNIQUE,
+          name VARCHAR(100) NOT NULL, phone VARCHAR(20) NOT NULL,
+          details TEXT NOT NULL, total INT NOT NULL, deposit INT NOT NULL,
+          status ENUM('pending','confirmed','cancelled') NOT NULL DEFAULT 'pending',
+          createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          INDEX partyCalendar (partyDate,slot)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `);
       await connection.end();
       console.log("[Database] Tables verified/created successfully");
     } catch (error) {

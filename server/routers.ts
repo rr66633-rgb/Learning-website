@@ -1,3 +1,4 @@
+import { partyRouter } from "./partyBookings";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -12,6 +13,7 @@ import { ENV } from "./_core/env";
 import { chatRouter } from "./chat";
 
 export const appRouter = router({
+  party: partyRouter,
   system: systemRouter,
   chat: chatRouter,
   auth: router({

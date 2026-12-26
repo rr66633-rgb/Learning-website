@@ -1,3 +1,4 @@
+import { PartyAdmin, LocalLogin } from "./PartyAdmin";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -159,12 +160,11 @@ export default function AdminDashboard() {
         <div className="text-center bg-white p-10 rounded-2xl shadow-lg max-w-md">
           <h1 className="text-2xl font-bold text-[var(--navy)] mb-4">لوحة التحكم الإدارية</h1>
           <p className="text-gray-600 mb-6">يرجى تسجيل الدخول للوصول إلى لوحة التحكم.</p>
-          <a
-            href={getLoginUrl()}
+          {import.meta.env.VITE_OAUTH_PORTAL_URL ? <a href={getLoginUrl()}
             className="inline-flex items-center gap-2 bg-[var(--green-primary)] text-white px-6 py-3 rounded-xl font-bold hover:bg-[var(--navy)] transition-colors"
           >
             تسجيل الدخول
-          </a>
+          </a> : <LocalLogin/>}
         </div>
       </div>
     );
@@ -202,6 +202,7 @@ export default function AdminDashboard() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <PartyAdmin/>
         {/* Stats Cards */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
           <div className="bg-white rounded-xl p-5 shadow-sm border">

@@ -656,3 +656,89 @@
     font-size: 16px;
   }
 }
+.bc-calendar {
+  padding: clamp(10px, 2vw, 24px);
+  border: 1px solid #e0dcd2;
+  background: white;
+  border-radius: 20px;
+  margin: 16px 0;
+  text-align: center;
+}
+.bc-month,
+.bc-legend,
+.bc-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.bc-month button {
+  padding: 9px;
+}
+.bc-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin: 14px auto;
+}
+.bc-days button,
+.bc-times button,
+.bc-legend span {
+  border-radius: 10px;
+  padding: 9px 2px;
+  font-weight: 600;
+  min-height: 40px;
+}
+.bc-calendar .free,
+.bc-times button {
+  background: #e5f3ec;
+  color: #1a5543;
+}
+.bc-calendar .partial {
+  background: #fff0d1;
+  color: #754919;
+}
+.bc-calendar .full,
+.bc-times button:disabled {
+  background: #fbe9ea;
+  color: #8c3138;
+  opacity: 1;
+}
+.bc-calendar [aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.bc-legend {
+  justify-content: center;
+  font-size: 12px;
+  margin-bottom: 16px;
+}
+.bc-legend span {
+  padding: 5px 9px;
+  min-height: 0;
+}
+.bc-times button {
+  flex: 1;
+  font-size: clamp(12px, 2.7vw, 16px);
+}
+.bc-times small {
+  display: block;
+}
+.bc-contact {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px;
+}
+.bc-contact label {
+  font-size: 14px;
+}
+.bc-contact input {
+  font-size: 16px;
+  margin-top: 5px;
+}
+@media (max-width: 370px) {
+  .bc-times {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

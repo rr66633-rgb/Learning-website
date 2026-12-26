@@ -384,3 +384,29 @@ export function calculateParty(
     lines,
   };
 }
+
+export function slotHasStarted(date: string, slot: string, now = Date.now()) {
+  return Date.parse(date + "T" + slot.slice(0, 5) + ":00+03:00") <= now;
+}
+
+export function partyDescription(
+  s: PartySelection & { flavor: string },
+  quote: ReturnType<typeof calculateParty>
+) {
+  const cake = cakeSizes.find(c => c.id === s.cake)!.ar;
+  return [
+    birthdayThemes.find(t => t.id === s.theme)!.ar,
+    s.kids + " طفلًا",
+    birthdayDecorSizes.find(d => d.id === s.decor)?.en ?? "بدون ديكور",
+    s.cake === "own"
+      ? cake
+      : [
+          cake,
+          cakeStyles.find(c => c.id === s.style)!.ar,
+          flavors[s.flavor as keyof typeof flavors].ar,
+        ].join(" / "),
+    ...quote.lines.map(
+      l => birthdayExtras.find(e => e.id === l.id)!.ar + " × " + l.quantity
+    ),
+  ].join(" · ");
+}

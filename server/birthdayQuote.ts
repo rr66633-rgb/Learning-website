@@ -10,14 +10,14 @@ import {
   todayInSaudi,
 } from "../shared/birthdayCatalog";
 
-const requestSchema = z
+export const requestSchema = z
   .object({
     date: z
       .string()
       .date()
       .refine(day => day >= todayInSaudi()),
     slot: z.enum(partySlots),
-    flavor: z.enum(Object.keys(flavors)),
+    flavor: z.enum(Object.keys(flavors) as (keyof typeof flavors)[]),
     kids: z.number().int(),
     theme: z.enum(birthdayThemes.map(x => x.id)),
     decor: z.enum(["none" as const, ...birthdayDecorSizes.map(x => x.id)]),
