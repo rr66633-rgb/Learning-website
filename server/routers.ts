@@ -1,3 +1,4 @@
+import { SignJWT } from "jose";
 import { partyRouter } from "./partyBookings";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -13,8 +14,8 @@ import { ENV } from "./_core/env";
 import { chatRouter } from "./chat";
 
 export const appRouter = router({
-  party: partyRouter,
   system: systemRouter,
+  party: partyRouter,
   chat: chatRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
@@ -26,9 +27,12 @@ export const appRouter = router({
     }),
     login: publicProcedure
       .input(z.object({ password: z.string() }))
-      .mutation(({ input, ctx }) => {
-        if (input.password === ENV.cookieSecret) {
-          ctx.res.cookie("admin_session", ENV.cookieSecret, {
+      .mutation(async ({ input, ctx }) => {
+        if (!ENV.oAuthServerUrl && process.env.JWT_SECRET && input.password === (process.env.ADMIN_PASSWORD || ENV.cookieSecret)) {
+          const session = await new SignJWT({}).setSubject("admin-local").setAudience("admin")
+            .setProtectedHeader({alg:"HS256"}).setExpirationTime("30d")
+            .sign(new TextEncoder().encode(ENV.cookieSecret));
+          ctx.res.cookie("admin_session", session, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
             sameSite: "lax",

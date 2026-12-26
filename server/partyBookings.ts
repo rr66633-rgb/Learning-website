@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { and, desc, eq, isNotNull, like, ne } from "drizzle-orm";
+import { and, desc, eq, isNotNull, like } from "drizzle-orm";
 import { partyBookings as table } from "../drizzle/schema";
 import {
   calculateParty,
@@ -53,19 +53,23 @@ export const partyRouter = router({
     if (input.total !== quote.total)
       throw new TRPCError({ code: "BAD_REQUEST" });
     const db = await database();
+    const [taken] = await db
+      .select({ id: table.id })
+      .from(table)
+      .where(eq(table.activeSlot, date + "/" + slot))
+      .limit(1);
+    if (taken) throw new TRPCError({ code: "CONFLICT" });
     try {
-      const [result] = await db
-        .insert(table)
-        .values({
-          partyDate: date,
-          slot,
-          activeSlot: date + "/" + slot,
-          name,
-          phone,
-          details: partyDescription(party, quote),
-          total: quote.total,
-          deposit: quote.deposit,
-        });
+      const [result] = await db.insert(table).values({
+        partyDate: date,
+        slot,
+        activeSlot: null,
+        name,
+        phone,
+        details: partyDescription(party, quote),
+        total: quote.total,
+        deposit: quote.deposit,
+      });
       return { id: result.insertId };
     } catch (e) {
       const err = e as { code?: string; cause?: { code?: string } };
@@ -74,6 +78,16 @@ export const partyRouter = router({
       throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
     }
   }),
+  month: adminProcedure
+    .input(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/))
+    .query(async ({ input }) => {
+      const db = await database();
+      return db
+        .select()
+        .from(table)
+        .where(like(table.partyDate, input + "-%"))
+        .orderBy(table.partyDate, table.slot, desc(table.id));
+    }),
   list: adminProcedure
     .input(z.number().int().nonnegative())
     .query(async ({ input }) => {
@@ -94,14 +108,30 @@ export const partyRouter = router({
     )
     .mutation(async ({ input }) => {
       const db = await database();
-      const [r] = await db
-        .update(table)
-        .set({
-          status: input.status,
-          ...(input.status === "cancelled" ? { activeSlot: null } : {}),
-        })
-        .where(and(eq(table.id, input.id), ne(table.status, "cancelled")));
-      if (!r.affectedRows) throw new TRPCError({ code: "CONFLICT" });
+      const [row] = await db.select().from(table).where(eq(table.id, input.id));
+      const confirm = input.status === "confirmed";
+      if (
+        !row ||
+        row.status === "cancelled" ||
+        (confirm && slotHasStarted(row.partyDate, row.slot))
+      )
+        throw new TRPCError({ code: "CONFLICT" });
+      try {
+        // The existing unique key also protects simultaneous confirmations.
+        const [r] = await db
+          .update(table)
+          .set({
+            status: input.status,
+            activeSlot: confirm ? row.partyDate + "/" + row.slot : null,
+          })
+          .where(and(eq(table.id, input.id), eq(table.status, row.status)));
+        if (!r.affectedRows) throw new TRPCError({ code: "CONFLICT" });
+      } catch (e) {
+        const err = e as { code?: string; cause?: { code?: string } };
+        if ((err.cause?.code ?? err.code) === "ER_DUP_ENTRY")
+          throw new TRPCError({ code: "CONFLICT" });
+        throw e;
+      }
       return { success: true };
     }),
 });

@@ -17,6 +17,7 @@ const party = {
 const data = { party, name: "Test Parent", phone: "0500000000", total: 97500 };
 const guest = partyRouter.createCaller({ user: null } as TrpcContext);
 it("only admins can view contacts or release bookings", async () => {
+  await expect(guest.month("2099-01")).rejects.toMatchObject({ code: "FORBIDDEN" });
   await expect(guest.list(0)).rejects.toMatchObject({ code: "FORBIDDEN" });
   await expect(
     guest.update({ id: 1, status: "cancelled" })

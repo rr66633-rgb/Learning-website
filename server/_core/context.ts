@@ -1,3 +1,4 @@
+import { jwtVerify } from "jose";
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
 import type { User } from "../../drizzle/schema";
 import { ENV } from "./env";
@@ -26,7 +27,10 @@ export async function createContext(
     // Simple local admin auth via cookie
     try {
       const cookies = parseCookieHeader(opts.req.headers.cookie || "");
-      if (cookies.admin_session === ENV.cookieSecret) {
+      if (process.env.JWT_SECRET && cookies.admin_session) {
+        await jwtVerify(cookies.admin_session, new TextEncoder().encode(ENV.cookieSecret), {
+          algorithms: ["HS256"], audience: "admin", subject: "admin-local", requiredClaims: ["exp"],
+        });
         user = {
           id: 1,
           openId: "admin-local",
