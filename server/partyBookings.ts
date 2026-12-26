@@ -1,7 +1,8 @@
+import { alertsEnabled, sendAlert } from "./partyAlerts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { and, desc, eq, isNotNull, like } from "drizzle-orm";
-import { partyBookings as table } from "../drizzle/schema";
+import { partyAlerts, partyBookings as table } from "../drizzle/schema";
 import {
   calculateParty,
   partyDescription,
@@ -24,11 +25,13 @@ export const bookingInput = z
       .trim()
       .regex(/^(?:05|\+?9665)\d{8}$/),
     party: requestSchema,
+    notify: z.boolean().optional(),
     total: z.number().int(),
   })
   .strict();
 
 export const partyRouter = router({
+  alerts: publicProcedure.query(() => alertsEnabled()),
   availability: publicProcedure
     .input(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/))
     .query(async ({ input }) => {
@@ -60,7 +63,7 @@ export const partyRouter = router({
       .limit(1);
     if (taken) throw new TRPCError({ code: "CONFLICT" });
     try {
-      const [result] = await db.insert(table).values({
+      const values = {
         partyDate: date,
         slot,
         activeSlot: null,
@@ -69,8 +72,21 @@ export const partyRouter = router({
         details: partyDescription(party, quote),
         total: quote.total,
         deposit: quote.deposit,
-      });
-      return { id: result.insertId };
+      };
+      const [result] = await db.insert(table).values(values);
+      const id = result.insertId;
+      if (alertsEnabled()) {
+        try {
+          await db
+            .insert(partyAlerts)
+            .values({ bookingId: id, optedIn: input.notify ? 1 : 0 });
+          void sendAlert(id, "team");
+          if (input.notify) void sendAlert(id, "received");
+        } catch {
+          console.warn("Unable to record WhatsApp consent for booking", id);
+        }
+      }
+      return { id };
     } catch (e) {
       const err = e as { code?: string; cause?: { code?: string } };
       if ((err.cause?.code ?? err.code) === "ER_DUP_ENTRY")
@@ -113,7 +129,8 @@ export const partyRouter = router({
       if (
         !row ||
         row.status === "cancelled" ||
-        (confirm && slotHasStarted(row.partyDate, row.slot))
+        (confirm &&
+          (row.status !== "pending" || slotHasStarted(row.partyDate, row.slot)))
       )
         throw new TRPCError({ code: "CONFLICT" });
       try {
@@ -132,6 +149,7 @@ export const partyRouter = router({
           throw new TRPCError({ code: "CONFLICT" });
         throw e;
       }
+      if (confirm) void sendAlert(row.id, "confirmed");
       return { success: true };
     }),
 });

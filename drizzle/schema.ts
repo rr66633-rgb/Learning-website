@@ -66,3 +66,12 @@ export const partyBookings = mysqlTable("partyBookings", {
     .default("pending"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
+
+export const partyAlerts = mysqlTable("partyAlerts", {
+  bookingId: int("bookingId").primaryKey(),
+  optedIn: int("optedIn").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  received: varchar("received", { length: 12 }).notNull().default("waiting"),
+  confirmed: varchar("confirmed", { length: 12 }).notNull().default("waiting"),
+  team: varchar("team", { length: 12 }).notNull().default("waiting"),
+});

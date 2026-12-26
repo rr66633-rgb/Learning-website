@@ -44,6 +44,8 @@ export default function BirthdayClub() {
     [copied, setCopied] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [notify, setNotify] = useState(false);
+  const alerts = trpc.party.alerts.useQuery(undefined, { retry: false });
   const booking = trpc.party.reserve.useMutation();
   const utils = trpc.useUtils();
   const availability = trpc.party.availability.useQuery(s.date.slice(0, 7), {
@@ -99,6 +101,7 @@ export default function BirthdayClub() {
       {
         name,
         phone,
+        notify: alerts.data === true && notify,
         party: {
           ...s,
           slot: chosen,
@@ -601,7 +604,7 @@ export default function BirthdayClub() {
               <p className="bc-muted">
                 {tr(
                   "اختاري يومًا وفترة، ثم احفظي طلبك. يفتح واتساب بعدها لإرسال التفاصيل. يؤكّد المركز الحجز ولا يتم الدفع هنا.",
-                  "Pick a date and time. Saving holds your slot and opens WhatsApp. The center confirms your booking. No payment here."
+                  "Pick a date and time. Saving sends a request and opens WhatsApp. The center confirms your booking. No payment here."
                 )}
               </p>
               <label>
@@ -626,15 +629,32 @@ export default function BirthdayClub() {
                   pattern="(05|[+]?9665)[0-9]{8}"
                   maxLength={13}
                   value={phone}
-                  onChange={e =>
+                  onChange={e => {
+                    setNotify(false);
                     setPhone(
                       e.target.value
                         .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
                         .replace(/[\s-]/g, "")
-                    )
-                  }
+                    );
+                  }}
                 />
               </label>
+              {alerts.data && (
+                <label
+                  style={{ display: "flex", alignItems: "center", gap: 8 }}
+                >
+                  <input
+                    type="checkbox"
+                    style={{ width: "auto" }}
+                    checked={notify}
+                    onChange={e => setNotify(e.target.checked)}
+                  />
+                  {tr(
+                    "أوافق على استقبال رسالتين من شجرة التعلم عبر واتساب على هذا الرقم عند استلام الطلب وعند تأكيد الحجز (اختياري).",
+                    "I agree to receive WhatsApp updates in Arabic from Learning Tree at this number when my request is received and when my booking is confirmed (optional)."
+                  )}
+                </label>
+              )}
               {s.date && slot && unavailable && (
                 <p role="alert">
                   {tr(

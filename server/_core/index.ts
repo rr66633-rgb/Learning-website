@@ -114,6 +114,13 @@ async function startServer() {
           INDEX partyCalendar (partyDate,slot)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
       `);
+      await connection.execute(`CREATE TABLE IF NOT EXISTS partyAlerts (
+        bookingId INT PRIMARY KEY, optedIn INT NOT NULL,
+        createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        received VARCHAR(12) NOT NULL DEFAULT 'waiting',
+        confirmed VARCHAR(12) NOT NULL DEFAULT 'waiting',
+        team VARCHAR(12) NOT NULL DEFAULT 'waiting'
+      ) ENGINE=InnoDB`);
       await connection.end();
       console.log("[Database] Tables verified/created successfully");
     } catch (error) {
